@@ -1,0 +1,39 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Export Ishtirak authentication report PDF",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"scripts/export-auth-report.mjs"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Ishtirak: Start development server",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"node_modules/next/dist/bin/next",
+				"dev",
+				"--port",
+				"3000"
+			],
+			"isBackground": true,
+			"problemMatcher": {
+				"owner": "next",
+				"pattern": {
+					"regexp": "^(.*)$",
+					"message": 1
+				},
+				"background": {
+					"activeOnStart": true,
+					"beginsPattern": "^.*Starting.*$",
+					"endsPattern": "^.*Ready in.*$"
+				}
+			}
+		}
+	]
+}

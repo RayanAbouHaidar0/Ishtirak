@@ -1,4 +1,3 @@
-
 // ISHTIRAK - Prisma Database Schema
 
 generator client {
@@ -49,20 +48,23 @@ enum BillStatus {
 // 1. USERS
 
 model User {
-  id           String   @id @default(uuid()) @db.Char(36)
-  name         String   @db.VarChar(255)
-  email        String   @unique @db.VarChar(255)
-  passwordHash String   @map("password_hash") @db.Text
-  role         UserRole
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  id                String    @id @default(uuid()) @db.Char(36)
+  name              String    @db.VarChar(255)
+  email             String    @unique @db.VarChar(255)
+  passwordHash      String    @map("password_hash") @db.Text
+  role              UserRole
+  active            Boolean   @default(true)
+  passwordChangedAt DateTime? @map("password_changed_at") @db.DateTime(0)
+  sessionVersion    Int       @default(0) @map("session_version")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(0)
 
-  readings     Reading[]       @relation("ReadingEnteredBy")
-  payments     Payment[]       @relation("PaymentReceivedBy")
-  bills        Bill[]          @relation("BillIssuedBy")
-  tariffs      Tariff[]        @relation("TariffCreatedBy")
-  adjustments  BillAdjustment[] @relation("AdjustmentCreatedBy")
-  auditLogs    AuditLog[]      @relation("AuditActor")
+  passwordResets PasswordReset[]
+  readings       Reading[]        @relation("ReadingEnteredBy")
+  payments       Payment[]        @relation("PaymentReceivedBy")
+  bills          Bill[]           @relation("BillIssuedBy")
+  tariffs        Tariff[]         @relation("TariffCreatedBy")
+  adjustments    BillAdjustment[] @relation("AdjustmentCreatedBy")
+  auditLogs      AuditLog[]       @relation("AuditActor")
 
   @@map("users")
 }
@@ -76,14 +78,33 @@ model LoginAttempt {
   @@map("login_attempts")
 }
 
+model PasswordReset {
+  id         String    @id @default(uuid()) @db.Char(36)
+  userId     String    @map("user_id") @db.Char(36)
+  codeHash   String    @map("code_hash") @db.Char(64)
+  expiresAt  DateTime  @map("expires_at") @db.DateTime(0)
+  attempts   Int       @default(0)
+  requestIp  String?   @map("request_ip") @db.Char(64)
+  verifiedAt DateTime? @map("verified_at") @db.DateTime(0)
+  usedAt     DateTime? @map("used_at") @db.DateTime(0)
+  invalidAt  DateTime? @map("invalid_at") @db.DateTime(0)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("password_reset")
+}
+
 // 2. ROUTES
 
 model Route {
-  id          String   @id @default(uuid()) @db.Char(36)
-  name        String   @unique @db.VarChar(255)
-  description String?  @db.Text
-  active      Boolean  @default(true)
-   sortOrder   Int      @map("sort_order")
+  id          String       @id @default(uuid()) @db.Char(36)
+  name        String       @unique @db.VarChar(255)
+  description String?      @db.Text
+  active      Boolean      @default(true)
+  sortOrder   Int          @map("sort_order")
   subscribers Subscriber[]
 
   @@map("routes")
@@ -121,9 +142,9 @@ model Tariff {
   status       TariffStatus @default(DRAFT)
   createdBy    String       @map("created_by") @db.Char(36)
 
-  creator    User            @relation("TariffCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
-  ampPrices  TariffAmpPrice[]
-  bills      Bill[]
+  creator   User             @relation("TariffCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  ampPrices TariffAmpPrice[]
+  bills     Bill[]
 
   @@map("tariffs")
 }
@@ -176,7 +197,7 @@ model Bill {
   billingMonth    DateTime   @map("billing_month") @db.Date
   tariffId        String     @map("tariff_id") @db.Char(36)
   readingId       String?    @unique @map("reading_id") @db.Char(36)
-  consumptionKwh Int?       @map("consumption_kwh")
+  consumptionKwh  Int?       @map("consumption_kwh")
   energyAmount    Decimal    @map("energy_amount") @db.Decimal(12, 2)
   fixedFee        Decimal    @map("fixed_fee") @db.Decimal(12, 2)
   previousBalance Decimal    @map("previous_balance") @db.Decimal(12, 2)
@@ -221,12 +242,12 @@ model Payment {
 // 9. BILL ADJUSTMENTS
 
 model BillAdjustment {
-  id        String   @id @default(uuid()) @db.Char(36)
-  billId    String   @map("bill_id") @db.Char(36)
-  amountDelta Decimal @map("amount_delta") @db.Decimal(12, 2)
-  reason    String   @db.Text
-  createdBy String   @map("created_by") @db.Char(36)
-  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  id          String   @id @default(uuid()) @db.Char(36)
+  billId      String   @map("bill_id") @db.Char(36)
+  amountDelta Decimal  @map("amount_delta") @db.Decimal(12, 2)
+  reason      String   @db.Text
+  createdBy   String   @map("created_by") @db.Char(36)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(0)
 
   bill    Bill @relation(fields: [billId], references: [id], onDelete: Restrict)
   creator User @relation("AdjustmentCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)

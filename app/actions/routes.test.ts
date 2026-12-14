@@ -30,6 +30,7 @@ const operator = {
   name: "Operator",
   email: "operator@example.com",
   role: "OPERATOR" as const,
+  sessionVersion: 0,
 };
 
 function makeRouteTransaction(): Prisma.TransactionClient {

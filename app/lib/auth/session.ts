@@ -12,15 +12,29 @@ export const getCurrentStaff = cache(async (): Promise<StaffUser | null> => {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, name: true, email: true, role: true, active: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      active: true,
+      sessionVersion: true,
+    },
   });
 
   if (!user?.active) return null;
+  if (
+    typeof session.user.sessionVersion !== "number" ||
+    session.user.sessionVersion !== user.sessionVersion
+  ) {
+    return null;
+  }
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     role: user.role,
+    sessionVersion: user.sessionVersion,
   };
 });
 

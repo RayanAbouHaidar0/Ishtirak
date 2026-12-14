@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ishtirak | Authentication Implementation Report</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #17251e;
+        --muted: #5d6c63;
+        --green: #126d47;
+        --line: #dce5de;
+        --paper: #ffffff;
+        --wash: #f3f7f3;
+        --amber: #9a6b1f;
+      }
+
+      * { box-sizing: border-box; }
+      html { background: #e8eee9; }
+      body {
+        width: 210mm;
+        margin: 0 auto;
+        padding: 18mm;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 10pt;
+        line-height: 1.5;
+      }
+      h1, h2, h3, p { margin-top: 0; }
+      h1, h2 { font-family: Georgia, "Times New Roman", serif; }
+      h1 { max-width: 150mm; margin-bottom: 5mm; font-size: 30pt; line-height: 1.08; }
+      h2 { margin: 0 0 4mm; font-size: 18pt; line-height: 1.2; }
+      h3 { margin: 5mm 0 2mm; font-size: 11pt; }
+      p { margin-bottom: 3mm; }
+      ul, ol { margin: 2mm 0 4mm; padding-left: 5mm; }
+      li { margin: 1.2mm 0; padding-left: 1mm; }
+      code { color: #15573b; font-family: Consolas, "Courier New", monospace; font-size: 9pt; }
+      a { color: var(--green); text-decoration: none; }
+      .masthead { display: flex; align-items: center; gap: 3mm; margin-bottom: 20mm; }
+      .mark { display: grid; width: 11mm; height: 11mm; place-items: center; border-radius: 2mm; background: var(--green); color: white; font-weight: 700; font-size: 16pt; }
+      .brand { letter-spacing: 0.16em; font-size: 10pt; font-weight: 700; }
+      .eyebrow { margin-bottom: 3mm; color: var(--green); font-size: 8pt; font-weight: 700; letter-spacing: 0.14em; }
+      .subtitle { max-width: 135mm; color: var(--muted); font-size: 13pt; }
+      .rule { width: 22mm; height: 1mm; margin: 8mm 0; background: var(--green); }
+      .meta { display: flex; gap: 12mm; margin-top: 13mm; padding-top: 4mm; border-top: 1px solid var(--line); color: var(--muted); font-size: 8pt; }
+      .meta strong { display: block; margin-bottom: 1mm; color: var(--ink); font-size: 7pt; letter-spacing: 0.1em; }
+      .summary { margin: 8mm 0; padding: 5mm; border-left: 1mm solid var(--green); background: var(--wash); }
+      .summary strong { color: var(--green); }
+      .section { margin-top: 9mm; break-inside: avoid; }
+      .section-kicker { margin-bottom: 1mm; color: var(--green); font-size: 7pt; font-weight: 700; letter-spacing: 0.14em; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin: 4mm 0; }
+      .panel { padding: 4mm; border: 1px solid var(--line); background: #fff; break-inside: avoid; }
+      .panel h3 { margin-top: 0; }
+      .note { padding: 4mm; border: 1px solid #ead8b6; background: #fffaf0; color: #614718; }
+      table { width: 100%; margin: 3mm 0 5mm; border-collapse: collapse; font-size: 9pt; }
+      th { background: #edf4ef; color: #234a35; text-align: left; }
+      th, td { padding: 2.5mm 3mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+      .status { display: inline-block; padding: 1mm 2mm; border-radius: 1mm; background: #eaf4ed; color: #185e3c; font-size: 8pt; font-weight: 700; }
+      .small { color: var(--muted); font-size: 8.5pt; }
+      .files { columns: 2; column-gap: 9mm; }
+      .files li { break-inside: avoid; overflow-wrap: anywhere; font-size: 8.3pt; }
+      .page-break { break-before: page; }
+      .footer { margin-top: 12mm; padding-top: 3mm; border-top: 1px solid var(--line); color: var(--muted); font-size: 7.5pt; }
+      @page { size: A4; margin: 0; }
+      @media print {
+        html { background: white; }
+        body { width: auto; margin: 0; padding: 18mm; }
+        .section, .panel, table, tr { break-inside: avoid; }
+        a { color: inherit; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="mark">I</div>
+      <div class="brand">ISHTIRAK</div>
+    </header>
+
+    <main>
+      <p class="eyebrow">ENGINEERING DELIVERY REPORT</p>
+      <h1>Staff Authentication &amp; Login System</h1>
+      <p class="subtitle">Implementation summary, security design, Next.js 16 prerender remediation, verification, and deployment steps.</p>
+      <div class="rule"></div>
+      <div class="meta">
+        <div><strong>PRODUCT</strong>Ishtirak staff portal</div>
+        <div><strong>STACK</strong>Next.js 16.5.1 / Auth.js / Prisma 7 / MySQL</div>
+        <div><strong>REPORT DATE</strong>December 13, 2026</div>
+      </div>
+
+      <div class="summary">
+        <strong>Delivery status: implemented and verified.</strong>
+        <p style="margin: 2mm 0 0">The application has staff credential authentication, server-checked role permissions, login throttling, logout, protected staff pages, and a one-time operator bootstrap. The Auth.js Web Crypto prerender failure is addressed with request-time I/O boundaries in the relevant Server Components.</p>
+      </div>
+
+      <section class="section">
+        <p class="section-kicker">01 / OVERVIEW</p>
+        <h2>What was delivered</h2>
+        <div class="grid">
+          <div class="panel">
+            <h3>Authentication</h3>
+            <p>Email/password login uses Auth.js Credentials, Zod validation, bcrypt verification, generic failures, inactive-account rejection, and an eight-hour encrypted HTTP-only JWT cookie.</p>
+          </div>
+          <div class="panel">
+            <h3>Authorization</h3>
+            <p>Server checks reload each user's active status and role from MySQL. Permission rules are centralized; UI visibility is not the security boundary.</p>
+          </div>
+          <div class="panel">
+            <h3>Abuse protection</h3>
+            <p>Five failed attempts per normalized email are allowed in a 15-minute window. HMAC-keyed counters are stored in MySQL and old entries are cleaned up.</p>
+          </div>
+          <div class="panel">
+            <h3>Account lifecycle</h3>
+            <p>There is no public registration. A one-time script creates the initial OPERATOR with a bcrypt-hashed password; OPERATORs can create later staff accounts.</p>
+          </div>
+        </div>
+        <p class="small">Existing Prisma MariaDB adapter configuration and the User model's field names were preserved. The only schema addition is the login-attempt counter table.</p>
+      </section>
+
+      <section class="section">
+        <p class="section-kicker">02 / NEXT.JS 16.5.1</p>
+        <h2>Request-time session resolution</h2>
+        <p><strong>Root cause:</strong> Auth.js session initialization uses Web Crypto. When <code>auth()</code> was reached during Cache Components prerendering, Next.js classified that value as unstable and reported a prerender failure.</p>
+        <p><strong>Resolution:</strong> <code>await io()</code> now runs immediately before session resolution in the Server Components that actually read the session. These components are rendered within Suspense boundaries, so prerendering emits their fallback and session work waits for a request.</p>
+        <table>
+          <thead><tr><th>Session-reading component</th><th>Boundary</th><th>Route</th></tr></thead>
+          <tbody>
+            <tr><td>LoginContent</td><td>Suspense in login page</td><td><code>/login</code></td></tr>
+            <tr><td>StaffGate</td><td>Suspense in staff layout</td><td>Protected staff routes</td></tr>
+            <tr><td>DashboardPage</td><td>Suspense inherited from staff layout</td><td><code>/dashboard</code></td></tr>
+            <tr><td>StaffManagementPage</td><td>Suspense inherited from staff layout</td><td><code>/dashboard/staff</code></td></tr>
+          </tbody>
+        </table>
+        <p>The shared session helper contains no prerender boundary. Route handlers and Server Actions already run per request. No middleware or proxy exists. Cache Components remain enabled.</p>
+        <p>Public <code>/</code> redirects to <code>/login</code> without checking a session. <code>/login</code> and <code>/unauthorized</code> remain accessible without authentication; protected staff routes require an active database user.</p>
+      </section>
+
+      <section class="section page-break">
+        <p class="section-kicker">03 / PERMISSIONS</p>
+        <h2>Role access model</h2>
+        <table>
+          <thead><tr><th>Role</th><th>Implemented permission scope</th></tr></thead>
+          <tbody>
+            <tr><td><strong>OPERATOR</strong></td><td>All defined permissions, including staff management and system health.</td></tr>
+            <tr><td><strong>OFFICE</strong></td><td>Dashboard, subscriber and route management, and reading management.</td></tr>
+            <tr><td><strong>READER</strong></td><td>Reading view and entry only. Route assignment policy is not implemented.</td></tr>
+            <tr><td><strong>COLLECTOR</strong></td><td>Create payments and issue receipts. Payment edit and delete are denied.</td></tr>
+          </tbody>
+        </table>
+        <p class="small">Only the authentication foundation and placeholder dashboard are in scope. Subscriber, route, reading, billing, and payment operations have not been implemented. Existing protected operations include the OPERATOR-only staff creation action and database test endpoint.</p>
+      </section>
+
+      <section class="section">
+        <p class="section-kicker">04 / DATA &amp; SETUP</p>
+        <h2>Database and first operator</h2>
+        <p>The additive migration <code>20261213160000_login_attempts</code> creates <code>login_attempts</code> with a keyed hash, attempt count, time window, and update timestamp. The existing User schema, unique email constraint, database contents, and Prisma adapter were not changed.</p>
+        <p>Required environment variables are <code>DATABASE_URL</code>, <code>AUTH_SECRET</code>, and <code>AUTH_URL</code>. The one-time bootstrap also reads <code>BOOTSTRAP_OPERATOR_NAME</code>, <code>BOOTSTRAP_OPERATOR_EMAIL</code>, and <code>BOOTSTRAP_OPERATOR_PASSWORD</code>. No values are included in this report.</p>
+        <ol>
+          <li>Copy <code>.env.example</code> to <code>.env</code>; set the MySQL 8 connection URL, a unique high-entropy Auth.js secret, and the application origin.</li>
+          <li>Run <code>npm install</code>, then <code>npm run db:migrate</code> and <code>npm run db:generate</code>.</li>
+          <li>Set the three bootstrap variables temporarily in a secure shell and run <code>npm run bootstrap:operator</code>. The script refuses if an OPERATOR exists and hashes the password before storage.</li>
+          <li>Start the app with <code>npm run dev</code>; staff sign in at <code>http://localhost:3000/login</code>.</li>
+        </ol>
+        <p class="small">The migration and bootstrap were not applied to the live database during implementation. A real MySQL sign-in was not exercised.</p>
+      </section>
+
+      <section class="section">
+        <p class="section-kicker">05 / VERIFICATION</p>
+        <h2>Checks performed</h2>
+        <table>
+          <thead><tr><th>Check</th><th>Result</th><th>Scope</th></tr></thead>
+          <tbody>
+            <tr><td>TypeScript no-emit check</td><td><span class="status">PASS</span></td><td>Project source and tests</td></tr>
+            <tr><td>Vitest</td><td><span class="status">13 PASS</span></td><td>4 files: credentials, sessions, permissions, logout</td></tr>
+            <tr><td>Production build/runtime</td><td><span class="status">PASS</span></td><td>Production server started and served latest routes with Cache Components enabled</td></tr>
+            <tr><td>Browser smoke checks</td><td><span class="status">PASS</span></td><td>Login page, unauthenticated dashboard redirect, public root redirect, unauthorized page</td></tr>
+          </tbody>
+        </table>
+        <p>Tests mock the database and Auth.js where appropriate. Successful authentication against the configured MySQL database remains pending migration and operator bootstrap.</p>
+      </section>
+
+      <section class="section">
+        <p class="section-kicker">06 / ARCHITECTURE NOTES</p>
+        <h2>Limitations and decisions</h2>
+        <div class="note">
+          <p><strong>Auth.js Credentials requires JWT sessions.</strong> It does not support Auth.js database sessions. This implementation uses the encrypted, HTTP-only JWT cookie and resolves/authorizes the user server-side against MySQL.</p>
+          <p style="margin-bottom: 0">Database-backed session records and immediate single-token revocation are not provided. Account deactivation blocks the next protected request, but a copied token may remain valid until its expiry unless the secret is rotated.</p>
+        </div>
+        <ul>
+          <li>The TDD, PRD, and proposal PDFs were not present in the workspace; OFFICE permission scope must be verified against the authoritative TDD.</li>
+          <li>Reader route assignment is explicitly unresolved and no assignment policy was invented.</li>
+          <li>Public bill-link routes are not present in the current app; no subscriber authentication behavior was added.</li>
+          <li>The existing port 3000 server lacked <code>AUTH_SECRET</code> during smoke testing. Configure the environment and restart the intended server before real sign-in.</li>
+        </ul>
+      </section>
+
+      <section class="section page-break">
+        <p class="section-kicker">07 / FILE INVENTORY</p>
+        <h2>Created and updated files</h2>
+        <ul class="files">
+          <li><code>auth.ts</code></li>
+          <li><code>app/api/auth/[...nextauth]/route.ts</code></li>
+          <li><code>types/next-auth.d.ts</code></li>
+          <li><code>app/lib/auth/credentials.ts</code></li>
+          <li><code>app/lib/auth/credentials.test.ts</code></li>
+          <li><code>app/lib/auth/permissions.ts</code></li>
+          <li><code>app/lib/auth/permissions.test.ts</code></li>
+          <li><code>app/lib/auth/session.ts</code></li>
+          <li><code>app/lib/auth/session.test.ts</code></li>
+          <li><code>app/lib/auth/rate-limit.ts</code></li>
+          <li><code>app/actions/auth.ts</code></li>
+          <li><code>app/actions/auth.test.ts</code></li>
+          <li><code>app/actions/staff.ts</code></li>
+          <li><code>app/login/page.tsx</code></li>
+          <li><code>app/login/login-form.tsx</code></li>
+          <li><code>app/(staff)/layout.tsx</code></li>
+          <li><code>app/(staff)/dashboard/page.tsx</code></li>
+          <li><code>app/(staff)/dashboard/staff/page.tsx</code></li>
+          <li><code>app/(staff)/dashboard/staff/staff-form.tsx</code></li>
+          <li><code>app/unauthorized/page.tsx</code></li>
+          <li><code>app/page.tsx</code></li>
+          <li><code>app/layout.tsx</code></li>
+          <li><code>app/globals.css</code></li>
+          <li><code>app/api/db-test/route.ts</code></li>
+          <li><code>prisma/schema.prisma</code></li>
+          <li><code>prisma/migrations/20261213160000_login_attempts/migration.sql</code></li>
+          <li><code>scripts/bootstrap-operator.ts</code></li>
+          <li><code>.env.example</code></li>
+          <li><code>.gitignore</code></li>
+          <li><code>package.json</code> and <code>package-lock.json</code></li>
+          <li><code>vitest.config.ts</code></li>
+          <li><code>README.md</code></li>
+        </ul>
+        <p class="small">Prisma Client output is generated under <code>app/generated/prisma</code>; it is not manually maintained.</p>
+      </section>
+    </main>
+
+    <footer class="footer">ISHTIRAK / STAFF AUTHENTICATION / IMPLEMENTATION REPORT</footer>
+  </body>
+</html>

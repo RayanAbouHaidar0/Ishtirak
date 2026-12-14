@@ -11,6 +11,7 @@ const staffUser = {
   email: "nadia@example.com",
   role: UserRole.OPERATOR,
   active: true,
+  sessionVersion: 0,
   passwordHash: "stored-hash",
 };
 
@@ -52,6 +53,7 @@ describe("authenticateCredentials", () => {
       name: "Nadia",
       email: "nadia@example.com",
       role: UserRole.OPERATOR,
+      sessionVersion: 0,
     });
     expect(result).not.toHaveProperty("passwordHash");
     expect(dependencies.clearFailures).toHaveBeenCalledWith(

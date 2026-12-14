@@ -56,6 +56,13 @@ export function LoginForm() {
         </div>
       </div>
 
+      <a
+        className="block text-right text-sm font-semibold text-[#52655b] hover:text-[#126d47]"
+        href="/forgot-password"
+      >
+        Forgot password?
+      </a>
+
       {state?.error && (
         <p
           aria-live="polite"

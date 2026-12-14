@@ -42,3 +42,10 @@ yarn-error.log*
 next-env.d.ts
 
 /app/generated/prisma
+
+# Temporary database testing endpoint
+/app/api/db-test/
+
+# Local AI agent configuration
+/.claude/
+/.windsurf/

@@ -45,6 +45,17 @@ npm run build
 
 Open `http://localhost:3000/login` to sign in. The application uses Auth.js encrypted JWT sessions in HTTP-only cookies, with an eight-hour maximum age. Login failures are limited to five per account per 15-minute window using MySQL-backed counters.
 
+## Password reset cleanup
+
+Password reset records are cleaned opportunistically at most once per hour. The cleanup removes only records older than 24 hours whose expiry or invalidation state is old. Active reset records and codes younger than 24 hours are preserved.
+
+For production environments, run this read-only-safe operational cleanup periodically with the application’s normal database tooling instead of relying only on opportunistic cleanup:
+
+- Delete `password_reset` rows with `expires_at < 24 hours ago`, or with `used_at < 24 hours ago`, or with `invalid_at < 24 hours ago`.
+- Do not delete active rows with no `used_at` or `invalid_at` and an expiry in the future.
+
+A scheduled database job or application worker can provide the cleanup when volume grows. No destructive command should be run without confirming the database and retention requirements.
+
 ## Authorization
 
 - OPERATOR: all defined permissions, including staff management.

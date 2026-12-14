@@ -1,0 +1,119 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { requirePermission } from "@/app/lib/auth/session";
+import { prisma } from "@/app/lib/prisma";
+import { listPricesAction, updatePricesAction } from "./prices";
+
+vi.mock("@/app/lib/auth/session", () => ({ requirePermission: vi.fn() }));
+vi.mock("@/app/lib/prisma", () => ({
+  prisma: {
+    tariff: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    tariffAmpPrice: { deleteMany: vi.fn(), createMany: vi.fn() },
+    auditLog: { create: vi.fn() },
+    $transaction: vi.fn(),
+  },
+}));
+
+const requirePermissionMock = vi.mocked(requirePermission);
+const findManyMock = vi.mocked(prisma.tariff.findMany);
+const transactionMock = vi.mocked(prisma.$transaction);
+const tariffId = "f1e2d3c4-b5a6-4789-8abc-def012345678";
+
+const operator = {
+  id: "operator-1",
+  name: "Owner",
+  email: "owner@example.com",
+  role: "OPERATOR" as const,
+  sessionVersion: 0,
+};
+
+describe("tariff price actions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    requirePermissionMock.mockResolvedValue(operator);
+  });
+
+  it("requires OPERATOR tariff permission to list prices", async () => {
+    requirePermissionMock.mockRejectedValue(new Error("Forbidden"));
+    await expect(listPricesAction()).rejects.toThrow("Forbidden");
+  });
+
+  it("lists existing tariff values without exposing extra fields", async () => {
+    findManyMock.mockResolvedValue([
+      {
+        id: tariffId,
+        billingMonth: new Date("2026-12-01T00:00:00.000Z"),
+        kwhRate: { toString: () => "0.2500" },
+        fixedFee: { toString: () => "12.50" },
+        status: "LOCKED",
+        ampPrices: [{ id: "amp-1", amperage: 10, monthlyPrice: { toString: () => "25.00" } }],
+      },
+    ] as never);
+
+    await expect(listPricesAction()).resolves.toEqual({
+      success: true,
+      tariffs: [
+        {
+          id: tariffId,
+          billingMonth: "2026-12-01",
+          kwhRate: "0.2500",
+          fixedFee: "12.50",
+          status: "LOCKED",
+          ampPrices: [{ id: "amp-1", amperage: 10, monthlyPrice: "25.00" }],
+        },
+      ],
+    });
+  });
+
+  it("rejects negative and invalid price values", async () => {
+    await expect(updatePricesAction({
+      tariffId,
+      kwhRate: "-1",
+      fixedFee: "12.50",
+      ampPrices: [],
+    })).resolves.toMatchObject({ success: false });
+  });
+
+  it("updates a tariff and creates audit data transactionally", async () => {
+    transactionMock.mockImplementation(async (callback: unknown) => {
+      const tx = {
+        tariff: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: tariffId,
+            kwhRate: { toString: () => "0.2500" },
+            fixedFee: { toString: () => "12.50" },
+          }),
+          update: vi.fn().mockResolvedValue({ id: tariffId }),
+        },
+        tariffAmpPrice: {
+          deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+          createMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+        auditLog: { create: vi.fn().mockResolvedValue({}) },
+      };
+      return (callback as (transaction: unknown) => Promise<unknown>)(tx);
+    });
+
+    await expect(updatePricesAction({
+      tariffId,
+      kwhRate: "0.3000",
+      fixedFee: "13.00",
+      ampPrices: [{ amperage: 10, monthlyPrice: "27.50" }],
+    })).resolves.toEqual({ success: true });
+  });
+
+  it("returns not-found instead of updating a missing tariff", async () => {
+    transactionMock.mockImplementation(async (callback: unknown) => {
+      const tx = {
+        tariff: { findUnique: vi.fn().mockResolvedValue(null) },
+      };
+      return (callback as (transaction: unknown) => Promise<unknown>)(tx);
+    });
+
+    await expect(updatePricesAction({
+      tariffId,
+      kwhRate: "0.3000",
+      fixedFee: "13.00",
+      ampPrices: [],
+    })).resolves.toMatchObject({ success: false });
+  });
+});

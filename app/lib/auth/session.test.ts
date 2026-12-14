@@ -29,7 +29,7 @@ describe("server-side authorization", () => {
 
   it("checks the current database role before granting access", async () => {
     authMock.mockResolvedValue({
-      user: { id: "staff-1", name: "Sam", email: "sam@example.com" },
+      user: { id: "staff-1", name: "Sam", email: "sam@example.com", sessionVersion: 0 },
       expires: "2030-01-01",
     });
     findUserMock.mockResolvedValue({
@@ -38,6 +38,7 @@ describe("server-side authorization", () => {
       email: "sam@example.com",
       role: UserRole.OPERATOR,
       active: true,
+      sessionVersion: 0,
     } as never);
 
     await expect(requirePermission("staff:manage")).resolves.toMatchObject({
@@ -48,7 +49,7 @@ describe("server-side authorization", () => {
 
   it("rejects roles without the requested permission", async () => {
     authMock.mockResolvedValue({
-      user: { id: "staff-2", name: "Lee", email: "lee@example.com" },
+      user: { id: "staff-2", name: "Lee", email: "lee@example.com", sessionVersion: 0 },
       expires: "2030-01-01",
     });
     findUserMock.mockResolvedValue({
@@ -57,6 +58,7 @@ describe("server-side authorization", () => {
       email: "lee@example.com",
       role: UserRole.COLLECTOR,
       active: true,
+      sessionVersion: 0,
     } as never);
 
     await expect(requirePermission("payments:delete")).rejects.toBeInstanceOf(
@@ -64,9 +66,33 @@ describe("server-side authorization", () => {
     );
   });
 
+  it("rejects an existing JWT after its sessionVersion changes", async () => {
+    authMock.mockResolvedValue({
+      user: {
+        id: "staff-4",
+        name: "Morgan",
+        email: "morgan@example.com",
+        sessionVersion: 1,
+      },
+      expires: "2030-01-01",
+    });
+    findUserMock.mockResolvedValue({
+      id: "staff-4",
+      name: "Morgan",
+      email: "morgan@example.com",
+      role: UserRole.OPERATOR,
+      active: true,
+      sessionVersion: 2,
+    } as never);
+
+    await expect(requirePermission("dashboard:view")).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+
   it("rejects a user who became inactive after the session was issued", async () => {
     authMock.mockResolvedValue({
-      user: { id: "staff-3", name: "Jo", email: "jo@example.com" },
+      user: { id: "staff-3", name: "Jo", email: "jo@example.com", sessionVersion: 0 },
       expires: "2030-01-01",
     });
     findUserMock.mockResolvedValue({
@@ -75,6 +101,7 @@ describe("server-side authorization", () => {
       email: "jo@example.com",
       role: UserRole.OPERATOR,
       active: false,
+      sessionVersion: 0,
     } as never);
 
     await expect(requirePermission("dashboard:view")).rejects.toMatchObject({

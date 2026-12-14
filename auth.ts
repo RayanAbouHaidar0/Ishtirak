@@ -32,6 +32,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 passwordHash: true,
                 active: true,
                 role: true,
+                sessionVersion: true,
               },
             }),
           getDummyPasswordHash: () => dummyPasswordHash,
@@ -52,11 +53,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   callbacks: {
     jwt({ token, user }) {
-      if (user?.id) token.sub = user.id;
+      if (user?.id) {
+        token.sub = user.id;
+        token.sessionVersion = "sessionVersion" in user ? user.sessionVersion : 0;
+      }
       return token;
     },
     session({ session, token }) {
-      if (session.user && token.sub) session.user.id = token.sub;
+      if (session.user && token.sub) {
+        session.user.id = token.sub;
+        session.user.sessionVersion = typeof token.sessionVersion === "number"
+          ? token.sessionVersion
+          : 0;
+      }
       return session;
     },
   },

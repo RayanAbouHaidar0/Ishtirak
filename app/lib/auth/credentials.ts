@@ -19,6 +19,7 @@ export type StaffUser = {
   name: string;
   email: string;
   role: UserRole;
+  sessionVersion: number;
 };
 
 type CredentialRecord = StaffUser & {
@@ -59,6 +60,6 @@ export async function authenticateCredentials(
   }
 
   await dependencies.clearFailures(email);
-  const { id, name, role } = user;
-  return { id, name, email, role };
+  const { id, name, role, sessionVersion } = user;
+  return { id, name, email, role, sessionVersion };
 }

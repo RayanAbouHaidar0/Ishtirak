@@ -4,6 +4,7 @@ import { listPricesAction } from "@/app/actions/prices";
 import { getCurrentStaff } from "@/app/lib/auth/session";
 import { hasPermission } from "@/app/lib/auth/permissions";
 import { PriceForm } from "./price-form";
+import { TariffCreateForm } from "./tariff-create-form";
 
 export default async function PriceManagementPage() {
   await io();
@@ -12,6 +13,7 @@ export default async function PriceManagementPage() {
   if (!hasPermission(staff.role, "tariffs:manage")) redirect("/unauthorized");
 
   const result = await listPricesAction();
+  const activeTariff = result.tariffs?.find((tariff) => tariff.status === "LOCKED");
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
@@ -23,21 +25,65 @@ export default async function PriceManagementPage() {
         </p>
       </div>
 
+      {activeTariff && (
+        <section className="mb-5 rounded border border-[#bcd5c5] bg-[#edf6f0] p-5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="text-xs font-bold tracking-[0.12em] text-[#126d47]">CURRENT LOCKED TARIFF</p>
+              <h2 className="mt-1 text-lg font-semibold text-[#15251d]">{activeTariff.billingMonth}</h2>
+              <p className="mt-1 text-sm text-[#52655b]">
+                {activeTariff.kwhRate} per kWh · fixed fee {activeTariff.fixedFee}
+              </p>
+            </div>
+            <span className="w-fit rounded bg-white px-2 py-1 text-xs font-bold text-[#126d47]">
+              LOCKED
+            </span>
+          </div>
+          <div className="mt-4 overflow-x-auto rounded border border-[#d6e5db] bg-white">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[#f4f8f5] text-xs text-[#637168]">
+                <tr><th className="px-4 py-2.5">Amperage</th><th className="px-4 py-2.5">Monthly fixed price</th></tr>
+              </thead>
+              <tbody className="divide-y divide-[#edf1ee]">
+                {activeTariff.ampPrices.map((price) => (
+                  <tr key={price.id}>
+                    <td className="px-4 py-3">{price.amperage}A</td>
+                    <td className="px-4 py-3">{price.monthlyPrice}</td>
+                  </tr>
+                ))}
+                {activeTariff.ampPrices.length === 0 && (
+                  <tr><td className="px-4 py-3 text-[#77857d]" colSpan={2}>No amperage prices configured.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {!result.success ? (
-        <div className="rounded border border-[#edcbbf] bg-[#fff5ef] px-4 py-3 text-sm text-[#8d4633]" role="alert">
-          {result.error}
-        </div>
-      ) : result.tariffs?.length ? (
-        <div className="grid gap-5">
-          {result.tariffs.map((tariff) => (
-            <PriceForm key={tariff.id} tariff={tariff} />
-          ))}
-        </div>
+        <div className="rounded border border-[#edcbbf] bg-[#fff5ef] px-4 py-3 text-sm text-[#8d4633]" role="alert">{result.error}</div>
       ) : (
-        <div className="rounded border border-dashed border-[#cfdad3] bg-[#f8faf8] px-6 py-12 text-center">
-          <p className="text-sm font-semibold text-[#34483d]">No tariffs configured</p>
-          <p className="mt-1 text-sm text-[#77857d]">A billing tariff must be added before prices can be managed here.</p>
-        </div>
+        <>
+          <TariffCreateForm />
+          <section className="mt-8">
+            <div className="mb-4">
+              <h2 className="text-lg font-semibold text-[#15251d]">Tariff history</h2>
+              <p className="mt-1 text-sm text-[#637168]">Draft tariffs may be edited. Locked tariffs and tariffs used by bills are preserved.</p>
+            </div>
+            {result.tariffs?.length ? (
+              <div className="grid gap-5">
+                {result.tariffs.map((tariff) => (
+                  <PriceForm key={tariff.id} tariff={tariff} />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded border border-dashed border-[#cfdad3] bg-[#f8faf8] px-6 py-10 text-center">
+                <p className="text-sm font-semibold text-[#34483d]">No tariffs configured</p>
+                <p className="mt-1 text-sm text-[#77857d]">Create a draft tariff for a billing month to begin.</p>
+              </div>
+            )}
+          </section>
+        </>
       )}
     </div>
   );

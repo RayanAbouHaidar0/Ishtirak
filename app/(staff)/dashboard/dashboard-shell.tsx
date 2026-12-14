@@ -6,6 +6,8 @@ import { logoutAction } from "@/app/actions/auth";
 
 const navigation = [
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/dashboard/subscribers", label: "Manage Subscribers", exactPrefix: true, requiredPermission: "subscribers" },
+  { href: "/dashboard/routes", label: "Manage Routes", exactPrefix: true, requiredPermission: "routes" },
   { href: "/dashboard/staff/create", label: "Create Account" },
   { href: "/dashboard/staff", label: "Manage Staff", exactPrefix: true },
   { href: "/dashboard/prices", label: "Price Management", exactPrefix: true },
@@ -16,6 +18,8 @@ type DashboardShellProps = {
   staffName: string;
   staffRole: string;
   canManageStaff: boolean;
+  canManageSubscribers: boolean;
+  canManageRoutes: boolean;
 };
 
 export function DashboardShell({
@@ -23,11 +27,15 @@ export function DashboardShell({
   staffName,
   staffRole,
   canManageStaff,
+  canManageSubscribers,
+  canManageRoutes,
 }: DashboardShellProps) {
   const pathname = usePathname();
 
   const visibleNavigation = navigation.filter((item) => {
     if (item.href === "/dashboard") return true;
+    if (item.requiredPermission === "subscribers") return canManageSubscribers;
+    if (item.requiredPermission === "routes") return canManageRoutes;
     return canManageStaff;
   });
 

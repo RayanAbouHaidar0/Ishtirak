@@ -116,12 +116,16 @@ model Subscriber {
   id            String           @id @default(uuid()) @db.Char(36)
   code          String           @unique @db.VarChar(255)
   name          String           @db.VarChar(255)
+  phone         String?          @db.VarChar(32)
+  address       String?          @db.Text
+  notes         String?          @db.Text
   routeId       String           @map("route_id") @db.Char(36)
   routePosition Int              @map("route_position")
   planType      PlanType         @map("plan_type")
   amperage      Int?
   status        SubscriberStatus @default(ACTIVE)
   createdAt     DateTime         @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
 
   route    Route     @relation(fields: [routeId], references: [id], onDelete: Restrict)
   readings Reading[]
@@ -129,6 +133,7 @@ model Subscriber {
 
   @@unique([routeId, routePosition])
   @@index([routeId])
+  @@index([status])
   @@map("subscribers")
 }
 

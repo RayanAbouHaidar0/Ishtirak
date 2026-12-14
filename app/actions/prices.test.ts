@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requirePermission } from "@/app/lib/auth/session";
 import { prisma } from "@/app/lib/prisma";
-import { listPricesAction, updatePricesAction } from "./prices";
+import {
+  activateTariffAction,
+  createTariffAction,
+  listPricesAction,
+  updateDraftTariffAction,
+  updatePricesAction,
+} from "./prices";
 
 vi.mock("@/app/lib/auth/session", () => ({ requirePermission: vi.fn() }));
 vi.mock("@/app/lib/prisma", () => ({
@@ -45,6 +51,7 @@ describe("tariff price actions", () => {
         kwhRate: { toString: () => "0.2500" },
         fixedFee: { toString: () => "12.50" },
         status: "LOCKED",
+        _count: { bills: 2 },
         ampPrices: [{ id: "amp-1", amperage: 10, monthlyPrice: { toString: () => "25.00" } }],
       },
     ] as never);
@@ -58,6 +65,7 @@ describe("tariff price actions", () => {
           kwhRate: "0.2500",
           fixedFee: "12.50",
           status: "LOCKED",
+          billCount: 2,
           ampPrices: [{ id: "amp-1", amperage: 10, monthlyPrice: "25.00" }],
         },
       ],
@@ -74,6 +82,9 @@ describe("tariff price actions", () => {
   });
 
   it("updates a tariff and creates audit data transactionally", async () => {
+    vi.mocked(prisma.tariff.findUnique).mockResolvedValue({
+      billingMonth: new Date("2026-12-01T00:00:00.000Z"),
+    } as never);
     transactionMock.mockImplementation(async (callback: unknown) => {
       const tx = {
         tariff: {
@@ -81,6 +92,10 @@ describe("tariff price actions", () => {
             id: tariffId,
             kwhRate: { toString: () => "0.2500" },
             fixedFee: { toString: () => "12.50" },
+            billingMonth: new Date("2026-12-01T00:00:00.000Z"),
+            status: "DRAFT",
+            _count: { bills: 0 },
+            ampPrices: [],
           }),
           update: vi.fn().mockResolvedValue({ id: tariffId }),
         },
@@ -102,6 +117,7 @@ describe("tariff price actions", () => {
   });
 
   it("returns not-found instead of updating a missing tariff", async () => {
+    vi.mocked(prisma.tariff.findUnique).mockResolvedValue(null as never);
     transactionMock.mockImplementation(async (callback: unknown) => {
       const tx = {
         tariff: { findUnique: vi.fn().mockResolvedValue(null) },
@@ -115,5 +131,77 @@ describe("tariff price actions", () => {
       fixedFee: "13.00",
       ampPrices: [],
     })).resolves.toMatchObject({ success: false });
+  });
+
+  it("creates a unique-month draft tariff and audits the creation", async () => {
+    transactionMock.mockImplementation(async (callback: unknown) => {
+      const tx = {
+        tariff: { create: vi.fn().mockResolvedValue({ id: tariffId }) },
+        auditLog: { create: vi.fn().mockResolvedValue({}) },
+      };
+      return (callback as (transaction: unknown) => Promise<unknown>)(tx);
+    });
+
+    await expect(createTariffAction({
+      billingMonth: "2027-01",
+      kwhRate: "0.2500",
+      fixedFee: "12.50",
+      ampPrices: [{ amperage: 10, monthlyPrice: "25.00" }],
+    })).resolves.toEqual({ success: true, message: "Draft tariff created." });
+  });
+
+  it("maps duplicate billing months and refuses locked/bill-used edits", async () => {
+    transactionMock.mockRejectedValue({ code: "P2002" });
+    await expect(createTariffAction({
+      billingMonth: "2027-01",
+      kwhRate: "0.2500",
+      fixedFee: "12.50",
+      ampPrices: [{ amperage: 10, monthlyPrice: "25.00" }],
+    })).resolves.toMatchObject({ success: false });
+
+    transactionMock.mockImplementation(async (callback: unknown) => {
+      const tx = {
+        tariff: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: tariffId,
+            status: "LOCKED",
+            _count: { bills: 0 },
+            ampPrices: [],
+          }),
+        },
+      };
+      return (callback as (transaction: unknown) => Promise<unknown>)(tx);
+    });
+    await expect(updateDraftTariffAction({
+      tariffId,
+      billingMonth: "2026-12",
+      kwhRate: "0.3000",
+      fixedFee: "13.00",
+      ampPrices: [{ amperage: 10, monthlyPrice: "27.50" }],
+    })).resolves.toMatchObject({ success: false, error: "Locked tariffs cannot be modified." });
+  });
+
+  it("activates only a draft tariff containing amperage prices and audits it", async () => {
+    transactionMock.mockImplementation(async (callback: unknown) => {
+      const tx = {
+        tariff: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: tariffId,
+            billingMonth: new Date("2027-01-01T00:00:00.000Z"),
+            status: "DRAFT",
+            ampPrices: [{ id: "amp-1" }],
+            _count: { bills: 0 },
+          }),
+          update: vi.fn().mockResolvedValue({}),
+        },
+        auditLog: { create: vi.fn().mockResolvedValue({}) },
+      };
+      return (callback as (transaction: unknown) => Promise<unknown>)(tx);
+    });
+
+    await expect(activateTariffAction({ tariffId })).resolves.toMatchObject({
+      success: true,
+      message: "Tariff locked for this billing month.",
+    });
   });
 });

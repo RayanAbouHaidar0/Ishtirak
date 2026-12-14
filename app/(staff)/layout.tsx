@@ -24,6 +24,8 @@ async function StaffGate({ children }: { children: ReactNode }) {
       staffName={staff.name}
       staffRole={staff.role}
       canManageStaff={hasPermission(staff.role, "staff:manage")}
+      canManageSubscribers={hasPermission(staff.role, "subscribers:manage")}
+      canManageRoutes={hasPermission(staff.role, "routes:manage")}
     >
       {children}
     </DashboardShell>

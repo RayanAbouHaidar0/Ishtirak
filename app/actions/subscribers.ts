@@ -124,7 +124,7 @@ async function withSubscriberMutation<T>(
         { isolationLevel: "Serializable", maxWait: 5_000, timeout: 10_000 }
       );
     } catch (error) {
-      if (getPrismaErrorCode(error) !== "P2034") throw error;
+      if (!isRetryableMutationConflict(error)) throw error;
       if (attempt === MAX_TRANSACTION_ATTEMPTS) throw error;
     }
   }
@@ -150,14 +150,21 @@ function mutationFailure(error: unknown): SubscriberActionResult<never> {
 
   switch (getPrismaErrorCode(error)) {
     case "P2002":
-      return isDuplicateAccountNumber(error)
-        ? { success: false, error: "DUPLICATE_ACCOUNT_NUMBER" }
-        : { success: false, error: "CONCURRENT_CHANGE" };
+      if (isDuplicateAccountNumber(error)) {
+        return { success: false, error: "DUPLICATE_ACCOUNT_NUMBER" };
+      }
+      if (isRoutePositionConflict(error)) {
+        console.error("[subscribers] Route position conflict persisted after retries.", error);
+        return { success: false, error: "CONCURRENT_CHANGE" };
+      }
+      console.error("[subscribers] Unexpected unique constraint conflict.", error);
+      return { success: false, error: "DATABASE_ERROR" };
     case "P2003":
       return { success: false, error: "ROUTE_NOT_FOUND" };
     case "P2025":
       return { success: false, error: "NOT_FOUND" };
     case "P2034":
+      console.error("[subscribers] Serializable transaction conflict persisted after retries.", error);
       return { success: false, error: "CONCURRENT_CHANGE" };
     default:
       console.error("[subscribers] Subscriber mutation failed.", error);
@@ -166,14 +173,30 @@ function mutationFailure(error: unknown): SubscriberActionResult<never> {
 }
 
 function isDuplicateAccountNumber(error: unknown) {
-  const meta = error && typeof error === "object" && "meta" in error
-    ? error.meta
+  const meta = asRecord(asRecord(error)?.meta);
+  if (!meta) return false;
+  if (isAccountNumberConstraint(meta.target)) return true;
+
+  const adapterError = asRecord(meta.driverAdapterError);
+  const cause = asRecord(adapterError?.cause);
+  const constraint = asRecord(cause?.constraint);
+  return isAccountNumberConstraint(constraint?.index);
+}
+
+function isAccountNumberConstraint(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.some(isAccountNumberConstraint);
+  }
+  if (typeof value !== "string") return false;
+
+  const normalized = value.toLowerCase().replace(/[^a-z]/g, "");
+  return normalized === "code" || normalized === "subscriberscodekey";
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null
+    ? value as Record<string, unknown>
     : null;
-  if (!meta || typeof meta !== "object" || !("target" in meta)) return false;
-  const target = meta.target;
-  return Array.isArray(target)
-    ? target.includes("code")
-    : typeof target === "string" && target.includes("code");
 }
 
 function getPrismaErrorCode(error: unknown) {
@@ -186,6 +209,23 @@ function getPrismaErrorCode(error: unknown) {
     return error.code;
   }
   return undefined;
+}
+
+function isRetryableMutationConflict(error: unknown) {
+  if (getPrismaErrorCode(error) === "P2034") return true;
+  return getPrismaErrorCode(error) === "P2002" && isRoutePositionConflict(error);
+}
+
+function isRoutePositionConflict(error: unknown) {
+  const meta = error && typeof error === "object" && "meta" in error
+    ? error.meta
+    : null;
+  if (!meta || typeof meta !== "object" || !("target" in meta)) return false;
+  const target = Array.isArray(meta.target)
+    ? meta.target.join(" ")
+    : meta.target;
+  return typeof target === "string" &&
+    target.toLowerCase().replace(/[^a-z]/g, "").includes("routeposition");
 }
 
 function revalidateSubscriberPaths(id: string) {

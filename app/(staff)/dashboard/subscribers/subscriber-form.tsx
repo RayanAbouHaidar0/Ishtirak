@@ -99,6 +99,13 @@ export function SubscriberForm({
 
   return (
     <form className="space-y-5" onSubmit={submit}>
+      {subscriber && (
+        <input
+          name="expectedUpdatedAt"
+          type="hidden"
+          value={subscriber.updatedAt}
+        />
+      )}
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           error={fieldErrors.accountNumber}

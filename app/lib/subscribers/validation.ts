@@ -42,7 +42,10 @@ const subscriberFields = {
 export const createSubscriberSchema = z.object(subscriberFields).strict();
 
 export const updateSubscriberSchema = createSubscriberSchema
-  .extend({ id: z.uuid() })
+  .extend({
+    id: z.uuid(),
+    expectedUpdatedAt: z.iso.datetime(),
+  })
   .strict();
 
 export const subscriberIdSchema = z.object({ id: z.uuid() }).strict();

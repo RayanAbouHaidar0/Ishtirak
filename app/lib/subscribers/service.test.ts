@@ -277,6 +277,7 @@ describe("subscriber services", () => {
 
     await updateSubscriberInTransaction(fake.transaction, "operator-1", {
       id: subscriberId,
+      expectedUpdatedAt: createdAt.toISOString(),
       accountNumber: "AC-101",
       name: "Updated Subscriber",
       phone: "+961 70 987 654",
@@ -297,6 +298,7 @@ describe("subscriber services", () => {
         }),
       })
     );
+    expect(fake.queryRaw).toHaveBeenCalledTimes(2);
     const updateData = fake.subscriber.update.mock.calls[0]?.[0];
     expect(updateData?.data).not.toHaveProperty("readings");
     expect(updateData?.data).not.toHaveProperty("bills");
@@ -310,6 +312,31 @@ describe("subscriber services", () => {
         routeId: secondRouteId,
       },
     });
+
+  });
+
+  it("rejects a stale subscriber edit before changing data", async () => {
+    const fake = makeTransaction();
+    fake.subscriber.findUnique.mockResolvedValue(
+      makeSubscriber({ updatedAt: new Date("2026-01-02T03:04:06.000Z") })
+    );
+
+    await expect(
+      updateSubscriberInTransaction(fake.transaction, "operator-1", {
+        id: subscriberId,
+        expectedUpdatedAt: createdAt.toISOString(),
+        accountNumber: "AC-101",
+        name: "Updated Subscriber",
+        phone: "+961 70 987 654",
+        address: "Updated Street",
+        notes: "Updated notes",
+        routeId,
+        planType: "METERED",
+        amperage: null,
+      })
+    ).rejects.toMatchObject({ code: "CONCURRENT_CHANGE" });
+    expect(fake.subscriber.update).not.toHaveBeenCalled();
+    expect(fake.auditEntries).toHaveLength(0);
   });
 
   it("activates and deactivates without deleting subscriber history", async () => {

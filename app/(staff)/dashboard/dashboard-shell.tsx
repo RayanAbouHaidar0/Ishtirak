@@ -2,42 +2,23 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import type { UserRole } from "@/app/generated/prisma/enums";
 import { logoutAction } from "@/app/actions/auth";
-
-const navigation = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/dashboard/subscribers", label: "Manage Subscribers", exactPrefix: true, requiredPermission: "subscribers" },
-  { href: "/dashboard/routes", label: "Manage Routes", exactPrefix: true, requiredPermission: "routes" },
-  { href: "/dashboard/staff/create", label: "Create Account" },
-  { href: "/dashboard/staff", label: "Manage Staff", exactPrefix: true },
-  { href: "/dashboard/prices", label: "Price Management", exactPrefix: true },
-];
+import { getDashboardNavigation } from "@/app/lib/dashboard/navigation";
 
 type DashboardShellProps = {
   children: ReactNode;
   staffName: string;
-  staffRole: string;
-  canManageStaff: boolean;
-  canManageSubscribers: boolean;
-  canManageRoutes: boolean;
+  staffRole: UserRole;
 };
 
 export function DashboardShell({
   children,
   staffName,
   staffRole,
-  canManageStaff,
-  canManageSubscribers,
-  canManageRoutes,
 }: DashboardShellProps) {
   const pathname = usePathname();
-
-  const visibleNavigation = navigation.filter((item) => {
-    if (item.href === "/dashboard") return true;
-    if (item.requiredPermission === "subscribers") return canManageSubscribers;
-    if (item.requiredPermission === "routes") return canManageRoutes;
-    return canManageStaff;
-  });
+  const visibleNavigation = getDashboardNavigation(staffRole);
 
   return (
     <div className="min-h-screen bg-[#f3f6f3] text-[#15251d]">

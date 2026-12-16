@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentStaff } from "@/app/lib/auth/session";
-import { hasPermission } from "@/app/lib/auth/permissions";
 import { DashboardShell } from "./dashboard/dashboard-shell";
 
 export default function StaffLayout({ children }: LayoutProps<"/">) {
@@ -23,9 +22,6 @@ async function StaffGate({ children }: { children: ReactNode }) {
     <DashboardShell
       staffName={staff.name}
       staffRole={staff.role}
-      canManageStaff={hasPermission(staff.role, "staff:manage")}
-      canManageSubscribers={hasPermission(staff.role, "subscribers:manage")}
-      canManageRoutes={hasPermission(staff.role, "routes:manage")}
     >
       {children}
     </DashboardShell>

@@ -77,6 +77,7 @@ export type SubscriberServiceErrorCode =
   | "NOT_FOUND"
   | "ROUTE_NOT_FOUND"
   | "UNCHANGED"
+  | "CONCURRENT_CHANGE"
   | "ROUTE_POSITION_EXHAUSTED";
 
 export class SubscriberServiceError extends Error {
@@ -189,11 +190,21 @@ export async function updateSubscriberInTransaction(
   actorId: string,
   input: UpdateSubscriberInput
 ): Promise<SubscriberView> {
+  const lockedSubscribers = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT id FROM subscribers WHERE id = ${input.id} FOR UPDATE
+  `;
+  if (lockedSubscribers.length === 0) {
+    throw new SubscriberServiceError("NOT_FOUND");
+  }
+
   const current = await tx.subscriber.findUnique({
     where: { id: input.id },
-    select: { id: true, routeId: true },
+    select: { id: true, routeId: true, updatedAt: true },
   });
   if (!current) throw new SubscriberServiceError("NOT_FOUND");
+  if (current.updatedAt.toISOString() !== input.expectedUpdatedAt) {
+    throw new SubscriberServiceError("CONCURRENT_CHANGE");
+  }
 
   const routePosition =
     current.routeId === input.routeId

@@ -33,6 +33,20 @@ enum TariffStatus {
   LOCKED
 }
 
+enum SubscriptionStatus {
+  ACTIVE
+  SUSPENDED
+  TERMINATED
+}
+
+enum SubscriptionHistoryEvent {
+  CREATED
+  AMPERAGE_CHANGED
+  SUSPENDED
+  REACTIVATED
+  TERMINATED
+}
+
 enum ReadingStatus {
   OK
   FLAGGED
@@ -58,13 +72,15 @@ model User {
   sessionVersion    Int       @default(0) @map("session_version")
   createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(0)
 
-  passwordResets PasswordReset[]
-  readings       Reading[]        @relation("ReadingEnteredBy")
-  payments       Payment[]        @relation("PaymentReceivedBy")
-  bills          Bill[]           @relation("BillIssuedBy")
-  tariffs        Tariff[]         @relation("TariffCreatedBy")
-  adjustments    BillAdjustment[] @relation("AdjustmentCreatedBy")
-  auditLogs      AuditLog[]       @relation("AuditActor")
+  passwordResets       PasswordReset[]
+  readings             Reading[]             @relation("ReadingEnteredBy")
+  payments             Payment[]             @relation("PaymentReceivedBy")
+  bills                Bill[]                @relation("BillIssuedBy")
+  tariffs              Tariff[]              @relation("TariffCreatedBy")
+  adjustments          BillAdjustment[]      @relation("AdjustmentCreatedBy")
+  auditLogs            AuditLog[]            @relation("AuditActor")
+  subscriptionsCreated Subscription[]        @relation("SubscriptionCreatedBy")
+  subscriptionHistory  SubscriptionHistory[] @relation("SubscriptionHistoryActor")
 
   @@map("users")
 }
@@ -127,9 +143,10 @@ model Subscriber {
   createdAt     DateTime         @default(now()) @map("created_at") @db.DateTime(0)
   updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
 
-  route    Route     @relation(fields: [routeId], references: [id], onDelete: Restrict)
-  readings Reading[]
-  bills    Bill[]
+  route         Route          @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  subscriptions Subscription[]
+  readings      Reading[]
+  bills         Bill[]
 
   @@unique([routeId, routePosition])
   @@index([routeId])
@@ -162,10 +179,58 @@ model TariffAmpPrice {
   amperage     Int
   monthlyPrice Decimal @map("monthly_price") @db.Decimal(12, 2)
 
-  tariff Tariff @relation(fields: [tariffId], references: [id], onDelete: Restrict)
+  tariff              Tariff                @relation(fields: [tariffId], references: [id], onDelete: Restrict)
+  subscriptions       Subscription[]
+  subscriptionHistory SubscriptionHistory[]
 
   @@unique([tariffId, amperage])
   @@map("tariff_amp_prices")
+}
+
+// 5. SUBSCRIPTIONS
+
+model Subscription {
+  id               String             @id @default(uuid()) @db.Char(36)
+  subscriberId     String             @map("subscriber_id") @db.Char(36)
+  status           SubscriptionStatus @default(ACTIVE)
+  amperage         Int
+  monthlyPrice     Decimal            @map("monthly_price") @db.Decimal(12, 2)
+  tariffAmpPriceId String             @map("tariff_amp_price_id") @db.Char(36)
+  startDate        DateTime           @map("start_date") @db.Date
+  openSubscriberId String?            @unique @map("open_subscriber_id") @db.Char(36)
+  createdBy        String             @map("created_by") @db.Char(36)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.DateTime(0)
+
+  subscriber Subscriber            @relation(fields: [subscriberId], references: [id], onDelete: Restrict)
+  ampPrice   TariffAmpPrice        @relation(fields: [tariffAmpPriceId], references: [id], onDelete: Restrict)
+  creator    User                  @relation("SubscriptionCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  history    SubscriptionHistory[]
+
+  @@index([subscriberId, status])
+  @@index([status, startDate])
+  @@map("subscriptions")
+}
+
+model SubscriptionHistory {
+  id               String                   @id @default(uuid()) @db.Char(36)
+  subscriptionId   String                   @map("subscription_id") @db.Char(36)
+  event            SubscriptionHistoryEvent
+  effectiveAt      DateTime                 @map("effective_at") @db.Date
+  status           SubscriptionStatus
+  amperage         Int
+  monthlyPrice     Decimal                  @map("monthly_price") @db.Decimal(12, 2)
+  tariffAmpPriceId String                   @map("tariff_amp_price_id") @db.Char(36)
+  actorId          String                   @map("actor_id") @db.Char(36)
+  recordedAt       DateTime                 @default(now()) @map("recorded_at") @db.DateTime(0)
+
+  subscription Subscription   @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  ampPrice     TariffAmpPrice @relation(fields: [tariffAmpPriceId], references: [id], onDelete: Restrict)
+  actor        User           @relation("SubscriptionHistoryActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionId, effectiveAt])
+  @@index([subscriptionId, recordedAt])
+  @@map("subscription_history")
 }
 
 // 6. READINGS

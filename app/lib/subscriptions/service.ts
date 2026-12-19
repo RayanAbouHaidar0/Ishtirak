@@ -80,6 +80,7 @@ export type SubscriptionDetail = SubscriptionListItem & {
 export type SubscriptionServiceErrorCode =
   | "NOT_FOUND"
   | "SUBSCRIBER_NOT_FOUND"
+  | "SUBSCRIBER_INACTIVE"
   | "SUBSCRIBER_PLAN_UNSUPPORTED"
   | "NO_LOCKED_TARIFF"
   | "AMPERAGE_UNAVAILABLE"
@@ -100,7 +101,11 @@ export async function getSubscriptionPageOptions(
 ): Promise<SubscriptionPageOptions> {
   const [subscribers, tariff] = await Promise.all([
     client.subscriber.findMany({
-      where: { planType: "FIXED_AMPERE" },
+      where: {
+        status: "ACTIVE",
+        planType: "FIXED_AMPERE",
+        subscriptions: { none: { status: { not: "TERMINATED" } } },
+      },
       select: { id: true, code: true, name: true, phone: true },
       orderBy: [{ name: "asc" }, { code: "asc" }],
     }),
@@ -306,9 +311,12 @@ export async function createSubscriptionInTransaction(
 
   const subscriber = await tx.subscriber.findUnique({
     where: { id: input.subscriberId },
-    select: { id: true, planType: true },
+    select: { id: true, planType: true, status: true },
   });
   if (!subscriber) throw new SubscriptionServiceError("SUBSCRIBER_NOT_FOUND");
+  if (subscriber.status !== "ACTIVE") {
+    throw new SubscriptionServiceError("SUBSCRIBER_INACTIVE");
+  }
   if (subscriber.planType !== "FIXED_AMPERE") {
     throw new SubscriptionServiceError("SUBSCRIBER_PLAN_UNSUPPORTED");
   }

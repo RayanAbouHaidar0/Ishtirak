@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { io } from "next/cache";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentStaff } from "@/app/lib/auth/session";
 import { LoginForm } from "./login-form";
@@ -19,14 +20,14 @@ async function LoginContent() {
   return (
     <main className="grid min-h-screen bg-[#f7f9f7] lg:grid-cols-[minmax(24rem,0.88fr)_minmax(30rem,1.12fr)]">
       <section className="flex min-h-screen flex-col px-6 py-7 sm:px-12 lg:px-[clamp(3rem,8vw,8rem)]">
-        <a aria-label="Ishtirak home" className="flex w-fit items-center gap-3" href="/">
+        <Link aria-label="Ishtirak home" className="flex w-fit items-center gap-3" href="/">
           <span className="flex h-10 w-10 items-center justify-center rounded bg-[#126d47] text-lg font-bold text-white">
             I
           </span>
           <span className="text-[15px] font-bold tracking-[0.16em] text-[#15251d]">
             ISHTIRAK
           </span>
-        </a>
+        </Link>
 
         <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col justify-center py-16">
           <p className="text-xs font-semibold tracking-[0.16em] text-[#14734b]">

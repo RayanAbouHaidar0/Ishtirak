@@ -51,8 +51,8 @@ export default async function NewSubscriptionPage() {
           <div className="rounded border border-dashed border-[#cfdad3] bg-[#f8faf8] px-6 py-10 text-center">
             {!options.subscribers.length ? (
               <>
-                <p className="text-sm font-semibold text-[#34483d]">No fixed-amperage subscribers available</p>
-                <p className="mt-1 text-sm text-[#77857d]">Create a subscriber with the fixed-amperage plan before adding a subscription.</p>
+                <p className="text-sm font-semibold text-[#34483d]">No eligible fixed-amperage subscribers available</p>
+                <p className="mt-1 text-sm text-[#77857d]">Create an active fixed-amperage subscriber without an open subscription before adding another.</p>
                 <Link className="mt-4 inline-block text-sm font-semibold text-[#126d47] underline" href="/dashboard/subscribers/new">
                   Add subscriber
                 </Link>

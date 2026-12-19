@@ -4,21 +4,22 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import type { UserRole } from "@/app/generated/prisma/enums";
 import { logoutAction } from "@/app/actions/auth";
-import { getDashboardNavigation } from "@/app/lib/dashboard/navigation";
+import type { DashboardNavigationItem } from "@/app/lib/dashboard/navigation";
 
 type DashboardShellProps = {
   children: ReactNode;
+  navigationItems: readonly DashboardNavigationItem[];
   staffName: string;
   staffRole: UserRole;
 };
 
 export function DashboardShell({
   children,
+  navigationItems,
   staffName,
   staffRole,
 }: DashboardShellProps) {
   const pathname = usePathname();
-  const visibleNavigation = getDashboardNavigation(staffRole);
 
   return (
     <div className="min-h-screen bg-[#f3f6f3] text-[#15251d]">
@@ -45,7 +46,7 @@ export function DashboardShell({
             WORKSPACE
           </p>
           <div className="space-y-1">
-            {visibleNavigation.map((item) => {
+            {navigationItems.map((item) => {
               const active = item.href === "/dashboard"
                 ? pathname === "/dashboard"
                 : pathname === item.href || (item.exactPrefix && pathname.startsWith(`${item.href}/`));
@@ -83,7 +84,7 @@ export function DashboardShell({
 
       <main className="lg:pl-64">
         <nav aria-label="Mobile dashboard navigation" className="flex gap-2 overflow-x-auto border-b border-[#dce4de] bg-white px-4 py-3 lg:hidden">
-          {visibleNavigation.map((item) => {
+          {navigationItems.map((item) => {
             const active = item.href === "/dashboard"
               ? pathname === "/dashboard"
               : pathname === item.href || (item.exactPrefix && pathname.startsWith(`${item.href}/`));

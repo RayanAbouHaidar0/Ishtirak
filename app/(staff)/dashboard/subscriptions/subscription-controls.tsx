@@ -13,6 +13,7 @@ const errorMessages: Record<SubscriptionActionError, string> = {
   INVALID_INPUT: "Review the highlighted fields and try again.",
   NOT_FOUND: "This subscription no longer exists.",
   SUBSCRIBER_NOT_FOUND: "The subscriber could not be found.",
+  SUBSCRIBER_INACTIVE: "This subscriber is inactive.",
   SUBSCRIBER_PLAN_UNSUPPORTED: "This subscriber does not have the fixed-amperage plan.",
   NO_LOCKED_TARIFF: "There is no locked tariff available.",
   AMPERAGE_UNAVAILABLE: "That amperage is no longer available on the latest locked tariff.",

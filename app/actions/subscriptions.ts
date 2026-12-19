@@ -23,6 +23,7 @@ export type SubscriptionActionError =
   | "INVALID_INPUT"
   | "NOT_FOUND"
   | "SUBSCRIBER_NOT_FOUND"
+  | "SUBSCRIBER_INACTIVE"
   | "SUBSCRIBER_PLAN_UNSUPPORTED"
   | "NO_LOCKED_TARIFF"
   | "AMPERAGE_UNAVAILABLE"
@@ -148,13 +149,16 @@ function mutationFailure(error: unknown): SubscriptionActionResult<never> {
   }
   switch (getPrismaErrorCode(error)) {
     case "P2002":
-      return isOpenSubscriptionConflict(error)
-        ? { success: false, error: "OPEN_SUBSCRIPTION_EXISTS" }
-        : { success: false, error: "CONCURRENT_CHANGE" };
+      if (isOpenSubscriptionConflict(error)) {
+        return { success: false, error: "OPEN_SUBSCRIPTION_EXISTS" };
+      }
+      console.error("[subscriptions] Unexpected unique constraint conflict.", error);
+      return { success: false, error: "DATABASE_ERROR" };
     case "P2003":
     case "P2025":
       return { success: false, error: "NOT_FOUND" };
     case "P2034":
+      console.error("[subscriptions] Serializable transaction conflict persisted after retries.", error);
       return { success: false, error: "CONCURRENT_CHANGE" };
     default:
       console.error("[subscriptions] Subscription mutation failed.", error);
@@ -163,14 +167,29 @@ function mutationFailure(error: unknown): SubscriptionActionResult<never> {
 }
 
 function isOpenSubscriptionConflict(error: unknown) {
-  const meta = error && typeof error === "object" && "meta" in error
-    ? error.meta
+  const meta = asRecord(asRecord(error)?.meta);
+  if (!meta) return false;
+  if (isOpenSubscriberConstraint(meta.target)) return true;
+
+  const adapterError = asRecord(meta.driverAdapterError);
+  const cause = asRecord(adapterError?.cause);
+  const constraint = asRecord(cause?.constraint);
+  return isOpenSubscriberConstraint(constraint?.index);
+}
+
+function isOpenSubscriberConstraint(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(isOpenSubscriberConstraint);
+  if (typeof value !== "string") return false;
+
+  const normalized = value.toLowerCase().replace(/[^a-z]/g, "");
+  return normalized === "opensubscriberid" ||
+    normalized === "subscriptionsopensubscriberidkey";
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null
+    ? value as Record<string, unknown>
     : null;
-  if (!meta || typeof meta !== "object" || !("target" in meta)) return false;
-  const target = meta.target;
-  return Array.isArray(target)
-    ? target.includes("open_subscriber_id")
-    : typeof target === "string" && target.includes("open_subscriber_id");
 }
 
 function getPrismaErrorCode(error: unknown) {

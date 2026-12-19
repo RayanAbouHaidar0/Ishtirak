@@ -61,7 +61,11 @@ function makeTransaction() {
   return {
     $queryRaw: vi.fn(async () => [{ id: subscriberId }]),
     subscriber: {
-      findUnique: vi.fn(async () => ({ id: subscriberId, planType: "FIXED_AMPERE" })),
+      findUnique: vi.fn(async () => ({
+        id: subscriberId,
+        planType: "FIXED_AMPERE",
+        status: "ACTIVE",
+      })),
     },
     subscription: {
       findUnique: vi.fn(async (args: { where: Record<string, string> }) =>
@@ -196,6 +200,7 @@ describe("subscription server actions", () => {
     vi.mocked(metered.subscriber.findUnique).mockResolvedValue({
       id: subscriberId,
       planType: "METERED",
+      status: "ACTIVE",
     } as never);
     useTransaction(metered);
     await expect(createSubscriptionAction({
@@ -203,6 +208,26 @@ describe("subscription server actions", () => {
       tariffAmpPriceId: priceId,
       effectiveDate: today(),
     })).resolves.toMatchObject({ success: false, error: "SUBSCRIBER_PLAN_UNSUPPORTED" });
+  });
+
+  it("rejects subscriptions for inactive subscribers", async () => {
+    const tx = makeTransaction();
+    vi.mocked(tx.subscriber.findUnique).mockResolvedValue({
+      id: subscriberId,
+      planType: "FIXED_AMPERE",
+      status: "INACTIVE",
+    } as never);
+    useTransaction(tx);
+
+    await expect(createSubscriptionAction({
+      subscriberId,
+      tariffAmpPriceId: priceId,
+      effectiveDate: today(),
+    })).resolves.toMatchObject({
+      success: false,
+      error: "SUBSCRIBER_INACTIVE",
+    });
+    expect(tx.subscription.create).not.toHaveBeenCalled();
   });
 
   it("rejects unavailable amperage and a second open subscription", async () => {
@@ -225,6 +250,55 @@ describe("subscription server actions", () => {
       tariffAmpPriceId: priceId,
       effectiveDate: today(),
     })).resolves.toMatchObject({ success: false, error: "OPEN_SUBSCRIPTION_EXISTS" });
+  });
+
+  it("maps MariaDB adapter metadata for the open-subscriber unique constraint", async () => {
+    const tx = makeTransaction();
+    vi.mocked(tx.subscription.create).mockRejectedValue({
+      code: "P2002",
+      meta: {
+        driverAdapterError: {
+          cause: {
+            constraint: { index: "subscriptions_open_subscriber_id_key" },
+          },
+        },
+        modelName: "Subscription",
+      },
+    });
+    useTransaction(tx);
+
+    await expect(createSubscriptionAction({
+      subscriberId,
+      tariffAmpPriceId: priceId,
+      effectiveDate: today(),
+    })).resolves.toMatchObject({
+      success: false,
+      error: "OPEN_SUBSCRIPTION_EXISTS",
+    });
+  });
+
+  it("does not label unrelated unique constraint errors as concurrency conflicts", async () => {
+    const tx = makeTransaction();
+    vi.mocked(tx.subscription.create).mockRejectedValue({
+      code: "P2002",
+      meta: {
+        driverAdapterError: {
+          cause: {
+            constraint: { index: "unrelated_unique_key" },
+          },
+        },
+        modelName: "Subscription",
+      },
+    });
+    useTransaction(tx);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(createSubscriptionAction({
+      subscriberId,
+      tariffAmpPriceId: priceId,
+      effectiveDate: today(),
+    })).resolves.toMatchObject({ success: false, error: "DATABASE_ERROR" });
+    consoleError.mockRestore();
   });
 
   it("rejects an event date earlier than the subscriber's latest event", async () => {

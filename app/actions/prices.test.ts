@@ -9,6 +9,7 @@ import {
   updatePricesAction,
 } from "./prices";
 
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/app/lib/auth/session", () => ({ requirePermission: vi.fn() }));
 vi.mock("@/app/lib/prisma", () => ({
   prisma: {
@@ -61,7 +62,7 @@ describe("tariff price actions", () => {
       tariffs: [
         {
           id: tariffId,
-          billingMonth: "2026-12-01",
+          billingMonth: "2026-12",
           kwhRate: "0.2500",
           fixedFee: "12.50",
           status: "LOCKED",
@@ -113,7 +114,7 @@ describe("tariff price actions", () => {
       kwhRate: "0.3000",
       fixedFee: "13.00",
       ampPrices: [{ amperage: 10, monthlyPrice: "27.50" }],
-    })).resolves.toEqual({ success: true });
+    })).resolves.toEqual({ success: true, message: "Draft tariff updated." });
   });
 
   it("returns not-found instead of updating a missing tariff", async () => {

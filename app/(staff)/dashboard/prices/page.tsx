@@ -1,4 +1,5 @@
 import { io } from "next/cache";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { listPricesAction } from "@/app/actions/prices";
 import { getCurrentStaff } from "@/app/lib/auth/session";
@@ -6,7 +7,15 @@ import { hasPermission } from "@/app/lib/auth/permissions";
 import { PriceForm } from "./price-form";
 import { TariffCreateForm } from "./tariff-create-form";
 
-export default async function PriceManagementPage() {
+export default function PriceManagementPage() {
+  return (
+    <Suspense fallback={<PriceManagementLoading />}>
+      <PriceManagementContent />
+    </Suspense>
+  );
+}
+
+async function PriceManagementContent() {
   await io();
   const staff = await getCurrentStaff();
   if (!staff) redirect("/login");
@@ -85,6 +94,21 @@ export default async function PriceManagementPage() {
           </section>
         </>
       )}
+    </div>
+  );
+}
+
+function PriceManagementLoading() {
+  return (
+    <div
+      aria-label="Loading price management"
+      aria-live="polite"
+      className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10"
+      role="status"
+    >
+      <div className="h-3 w-36 animate-pulse rounded bg-[#dde6df]" />
+      <div className="mt-3 h-8 w-64 animate-pulse rounded bg-[#e7ece8]" />
+      <div className="mt-8 h-48 animate-pulse rounded border border-[#dce4de] bg-white" />
     </div>
   );
 }

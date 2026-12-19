@@ -88,7 +88,7 @@ describe("unauthorized access page", () => {
       .filter((element) => element.type === "a")
       .map((element) => element.props.href);
 
-    expect(links).toEqual([]);
+    expect(links).toEqual(["/dashboard/readings"]);
   });
 
   it("offers office staff links back to their permitted workspace pages", () => {
@@ -104,6 +104,7 @@ describe("unauthorized access page", () => {
       "/dashboard",
       "/dashboard/subscribers",
       "/dashboard/subscriptions",
+      "/dashboard/readings",
     ]);
   });
 });

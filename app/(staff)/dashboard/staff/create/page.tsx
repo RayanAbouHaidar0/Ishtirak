@@ -33,7 +33,7 @@ export default async function CreateStaffPage() {
         <aside className="h-fit rounded border border-[#dce4de] bg-[#eef3ef] p-5">
           <h2 className="text-sm font-semibold text-[#34483d]">Before you create the account</h2>
           <ul className="mt-3 space-y-3 text-sm leading-6 text-[#637168]">
-            <li>Use the staff member's valid work email.</li>
+            <li>Use the staff member&apos;s valid work email.</li>
             <li>Share the temporary password securely.</li>
             <li>Choose only the role they need to perform their work.</li>
           </ul>

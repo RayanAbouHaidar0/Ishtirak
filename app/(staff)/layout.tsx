@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
+import { getDashboardNavigation } from "@/app/lib/dashboard/navigation";
 import { getCurrentStaff } from "@/app/lib/auth/session";
 import { DashboardShell } from "./dashboard/dashboard-shell";
 
@@ -17,9 +18,11 @@ async function StaffGate({ children }: { children: ReactNode }) {
   await io();
   const staff = await getCurrentStaff();
   if (!staff) redirect("/login");
+  const navigationItems = getDashboardNavigation(staff.role);
 
   return (
     <DashboardShell
+      navigationItems={navigationItems}
       staffName={staff.name}
       staffRole={staff.role}
     >

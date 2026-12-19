@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UserRole } from "@/app/generated/prisma/enums";
+import { getDashboardNavigation } from "@/app/lib/dashboard/navigation";
 import { hasPermission } from "./permissions";
 
 describe("role permissions", () => {
@@ -20,6 +21,12 @@ describe("role permissions", () => {
     expect(hasPermission(UserRole.READER, "readings:create")).toBe(true);
     expect(hasPermission(UserRole.READER, "dashboard:view")).toBe(false);
     expect(hasPermission(UserRole.READER, "payments:create")).toBe(false);
+    expect(getDashboardNavigation(UserRole.READER)).toContainEqual(
+      expect.objectContaining({ href: "/dashboard/readings" })
+    );
+    expect(getDashboardNavigation(UserRole.READER)).not.toContainEqual(
+      expect.objectContaining({ href: "/dashboard/subscriptions" })
+    );
   });
 
   it("lets collectors record payments and issue receipts only", () => {
